@@ -65,6 +65,7 @@
       "THE SAGA":      { f: [73.4, 110, 146.8],  w: "triangle", cut: 800, hit: "chime" },
       "THE VOW":       { f: [55, 65.4, 82.5],    w: "sawtooth", cut: 340, hit: "boom" },
       "WATCH":         { f: [49, 73.4, 98],      w: "sawtooth", cut: 420, hit: "riser" },
+      "YOUR HERO":     { f: [61.7, 77.8, 92.5],  w: "triangle", cut: 650, hit: "chime" },
       "ENLIST":        { f: [65.4, 98, 130.8],   w: "sawtooth", cut: 700, hit: "impact" },
     };
     const noise = (dur, type, f0, f1, vol) => {
@@ -827,6 +828,7 @@
   function shakeBody() { const m = $(".panel.is-active") || heroPin; m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); setTimeout(() => m.classList.remove("shake"), 500); }
   function unleash(i, el) {
     const h = HEROES[i], r = el.getBoundingClientRect();
+    navigator.vibrate?.(h.emblem === "fist" ? [60, 30, 120] : [25, 30, 50]);
     POWERS[h.emblem](r.left + r.width / 2, r.top + r.height * 0.55, h.color);
     const panel = el.closest(".panel"); if (panel) { panel.classList.remove("powered"); void panel.offsetWidth; panel.classList.add("powered"); }
     if (!fxRunning) { fxRunning = true; lastFx = performance.now(); requestAnimationFrame(fxLoop); }
@@ -912,4 +914,67 @@
     const r = e.target.getBoundingClientRect();
     ok.animate([{ opacity: 0, transform: "translateY(20px)" }, { opacity: 1, transform: "none" }], { duration: 600, easing: "cubic-bezier(.16,1,.3,1)" });
   });
+
+  /* ─────────── MOBILE MENU ─────────── */
+  const navEl = $("#nav"), burger = $("#navBurger");
+  const setMenu = (open) => { navEl.classList.toggle("menu-open", open); burger.setAttribute("aria-expanded", open); burger.setAttribute("aria-label", open ? "Close menu" : "Open menu"); document.documentElement.classList.toggle("no-scroll", open); };
+  burger.addEventListener("click", () => { setMenu(!navEl.classList.contains("menu-open")); sfx.tick(); });
+  $$(".nav__links a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+  addEventListener("keydown", (e) => e.key === "Escape" && setMenu(false));
+
+  /* ─────────── WHICH AVENGER ARE YOU? ─────────── */
+  // keys are indexes into HEROES: 0 Cap, 1 Iron Man, 2 Thor, 3 Widow, 4 Hulk, 5 Hawkeye
+  const QUIZ = [
+    { q: "Pick your weapon.", a: [
+      ["A round shield", { 0: 3 }], ["A suit you built yourself", { 1: 3 }], ["Lightning on call", { 2: 3 }],
+      ["Wits and wrist gadgets", { 3: 3 }], ["Pure, unstoppable strength", { 4: 3 }], ["A bow and one perfect shot", { 5: 3 }] ] },
+    { q: "The battle is going badly. You…", a: [
+      ["Rally everyone and hold the line", { 0: 2, 2: 1 }], ["Invent a new plan in ten seconds", { 1: 2, 4: 1 }],
+      ["Go all in, full power", { 2: 2, 4: 1 }], ["Slip behind enemy lines", { 3: 2, 5: 1 }],
+      ["Take the shot nobody else can", { 5: 2, 3: 1 }], ["Let the anger do the talking", { 4: 2, 1: 1 }] ] },
+    { q: "Your perfect day off?", a: [
+      ["Old records and a sunrise run", { 0: 2 }], ["Tinkering in the lab", { 1: 2, 4: 1 }], ["A loud feast with friends", { 2: 2 }],
+      ["Reading every room at a party", { 3: 2 }], ["Quiet time with family on the farm", { 5: 2 }], ["Somewhere calm. Very calm.", { 4: 2 }] ] },
+  ];
+  const mz = { card: $("#matchCard"), bar: $("#matchBar"), step: $("#matchStep"), q: $("#matchQ"), opts: $("#matchOpts"), res: $("#matchResult") };
+  let qi = 0, score = [];
+  function quizStart() { qi = 0; score = HEROES.map(() => 0); mz.res.hidden = true; mz.card.hidden = false; quizShow(); }
+  function quizShow() {
+    const Q = QUIZ[qi];
+    mz.step.textContent = `QUESTION 0${qi + 1} / 0${QUIZ.length}`;
+    mz.bar.style.transform = `scaleX(${qi / QUIZ.length})`;
+    mz.q.textContent = Q.q;
+    mz.opts.innerHTML = Q.a.map(([t], k) => `<button class="match__opt" data-k="${k}" style="--d:${k * 0.05}s"><b>${String.fromCharCode(65 + k)}</b><span>${t}</span></button>`).join("");
+    mz.card.classList.remove("is-in"); void mz.card.offsetWidth; mz.card.classList.add("is-in");
+  }
+  mz.opts.addEventListener("click", (e) => {
+    const b = e.target.closest(".match__opt"); if (!b || mz.card.classList.contains("is-busy")) return;
+    Object.entries(QUIZ[qi].a[+b.dataset.k][1]).forEach(([h, v]) => (score[h] += v));
+    b.classList.add("is-picked"); mz.card.classList.add("is-busy"); sfx.tick(); navigator.vibrate?.(15);
+    setTimeout(() => { mz.card.classList.remove("is-busy"); qi++; qi < QUIZ.length ? quizShow() : quizResult(); }, 380);
+  });
+  function quizResult() {
+    const best = score.indexOf(Math.max(...score)), h = HEROES[best], pct = Math.min(99, 72 + score[best] * 4);
+    mz.card.hidden = true; mz.res.hidden = false; mz.res.style.setProperty("--c", h.color); $("#match").style.setProperty("--c", h.color); mz.res.dataset.hero = best;
+    $("#matchPortrait").innerHTML = PORTRAIT(h, EMBLEMS, "q");
+    $("#matchPct").textContent = `${pct}% MATCH · ${h.code}`;
+    $("#matchAlias").textContent = h.alias;
+    $("#matchName").innerHTML = [...h.name].map((c, j) => `<span style="animation-delay:${0.25 + j * 0.04}s">${c === " " ? "&nbsp;" : c}</span>`).join("");
+    $("#matchBio").textContent = h.bio;
+    mz.res.classList.remove("is-in"); void mz.res.offsetWidth; mz.res.classList.add("is-in");
+    sfx.boom(1);
+    setTimeout(() => unleash(best, $("#matchPortrait")), 700);
+  }
+  $("#matchPower").addEventListener("click", () => unleash(+mz.res.dataset.hero, $("#matchPortrait")));
+  $("#matchPortrait").addEventListener("click", () => unleash(+mz.res.dataset.hero, $("#matchPortrait")));
+  $("#matchAgain").addEventListener("click", () => { quizStart(); mz.card.scrollIntoView({ behavior: "smooth", block: "center" }); });
+  $("#matchShare").addEventListener("click", async () => {
+    const h = HEROES[+mz.res.dataset.hero], text = `I got ${h.name} on the ASSEMBLE hero match. Which Avenger are you?`, url = location.href.split("#")[0] + "#match";
+    const lbl = $("#matchShare span");
+    try {
+      if (navigator.share) await navigator.share({ title: "Which Avenger are you?", text, url });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); lbl.textContent = "Link copied ✓"; setTimeout(() => (lbl.textContent = "Share"), 1800); }
+    } catch {}
+  });
+  quizStart();
 })();

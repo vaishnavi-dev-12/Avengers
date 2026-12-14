@@ -60,8 +60,10 @@
       <a href="#archive" data-transition data-word="THE ARCHIVE"><i>✦</i>Posters</a>
       <a href="#saga" data-transition data-word="THE SAGA"><i>04</i>Saga</a>
       <a href="#trailer" data-transition data-word="WATCH"><i>05</i>Trailer</a>
-      <a href="#hq" data-transition data-word="ENLIST"><i>06</i>Enlist</a>
+      <a href="#match" data-transition data-word="YOUR HERO"><i>06</i>Your hero</a>
+      <a href="#hq" data-transition data-word="ENLIST"><i>07</i>Enlist</a>
     </nav>
+    <button class="nav__burger" id="navBurger" aria-label="Open menu" aria-expanded="false"><i></i><i></i></button>
     <button class="nav__sound" id="soundBtn" aria-label="Toggle sound" data-cursor="SOUND">
       <span></span><span></span><span></span><span></span><em>SOUND</em>
     </button>
@@ -273,6 +275,34 @@
         <div class="trailer__play"><span></span></div>
         <div class="trailer__corners"><i></i><i></i><i></i><i></i></div>
         <div class="trailer__meta"><span>REC ● 04:12:09</span><span>CAM 01 // 4K</span></div>
+      </div>
+    </section>
+
+    <!-- ═════════ WHICH AVENGER ARE YOU ═════════ -->
+    <section class="match" id="match" data-scene="YOUR HERO">
+      <div class="match__glow"></div>
+      <p class="eyebrow">// 06 — Hero match</p>
+      <h2 class="section-title" data-split>Which Avenger are you?</h2>
+      <p class="match__lede">Three quick calls. Your answers pick the hero, and the hero shows you their power.</p>
+      <div class="match__card" id="matchCard">
+        <div class="match__progress"><i id="matchBar"></i></div>
+        <p class="match__step" id="matchStep">QUESTION 01 / 03</p>
+        <h3 class="match__q" id="matchQ"></h3>
+        <div class="match__opts" id="matchOpts"></div>
+      </div>
+      <div class="match__result" id="matchResult" hidden>
+        <div class="match__portrait" id="matchPortrait"></div>
+        <div class="match__info">
+          <p class="match__pct" id="matchPct"></p>
+          <p class="match__alias" id="matchAlias"></p>
+          <h3 class="match__name" id="matchName"></h3>
+          <p class="match__bio" id="matchBio"></p>
+          <div class="match__btns">
+            <button class="btn btn--primary" id="matchPower"><span>⚡ Unleash power</span></button>
+            <button class="btn btn--ghost" id="matchShare"><span>Share</span></button>
+            <button class="btn btn--ghost" id="matchAgain"><span>↺ Try again</span></button>
+          </div>
+        </div>
       </div>
     </section>
 
