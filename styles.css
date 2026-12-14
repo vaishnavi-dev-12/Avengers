@@ -825,3 +825,23 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
   .panel__name { font-size: clamp(60px, 10vw, 100px); }
   .panel__stats { grid-template-columns: 1fr 1fr; margin: 16px 0 20px; }
 }
+
+/* ═════════ MUSIC TOGGLE + NOW PLAYING ═════════ */
+.nav__music { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px; margin-right: 10px; color: var(--mute); }
+.nav__music svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--ease-out); }
+.nav__music em { font: 400 10px var(--f-mono); letter-spacing: .25em; font-style: normal; }
+.nav__music.is-on { color: var(--red); }
+.nav__music.is-on svg { animation: noteBob 1.2s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(230,36,41,.8)); }
+@keyframes noteBob { 50% { transform: translate3d(0,-3px,0) rotate(-8deg); } }
+@media (min-width: 1101px) { .nav__links { margin-left: auto; margin-right: 34px; } }
+.now-playing { --c: var(--red); position: fixed; right: 4vw; bottom: 5vh; z-index: 120; display: flex; align-items: flex-end; gap: 3px; padding: 10px 14px; background: rgba(5,6,8,.82); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); box-shadow: 0 0 24px color-mix(in srgb, var(--c) 35%, transparent); font: 400 10px var(--f-mono); letter-spacing: .22em; color: #fff; pointer-events: none; opacity: 0; transform: translate3d(0,14px,0); transition: opacity .4s, transform .5s var(--ease-out), border-color .4s; }
+.now-playing.is-on { opacity: 1; transform: none; }
+.now-playing i { width: 3px; height: 12px; background: var(--c); transform-origin: bottom; animation: eq .8s ease-in-out infinite; }
+.now-playing i:nth-child(2) { animation-delay: .2s; } .now-playing i:nth-child(3) { animation-delay: .4s; }
+.now-playing span { margin-left: 8px; }
+@media (max-width: 1100px) {
+  .nav__music { margin-left: auto; margin-right: 0; width: 44px; justify-content: center; padding: 0; }
+  .nav__music em { display: none; }
+  .nav__burger { order: 3; margin-left: 4px; margin-right: 0; } .nav__sound { order: 2; }
+}
+@media (max-width: 760px) { .now-playing { right: 4vw; left: auto; top: 70px; bottom: auto; transform: translate3d(0,-14px,0); font-size: 9px; letter-spacing: .16em; } .now-playing.is-on { transform: none; } }

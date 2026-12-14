@@ -32,7 +32,7 @@
   /* ─────────── SOUND FX (synthesised, only after the user turns sound on) ─────────── */
   // Everything is generated live with the Web Audio API: no sound files, no licensing.
   const sfx = (() => {
-    let ac = null, on = false, noiseBuf = null, master = null, wind = null, windF = null, droneG = null;
+    let ac = null, on = false, noiseBuf = null, master = null, wind = null, windF = null, droneG = null, bedLevel = 1;
     const ensure = () => {
       if (ac) return;
       ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -86,6 +86,7 @@
     const ok = () => on && ac;
     return {
       get on() { return on; },
+      bed(v) { bedLevel = v; if (droneG) droneG.gain.setTargetAtTime(0.05 * v, ac.currentTime, 0.4); },
       set(v) {
         on = v; try { localStorage.setItem("assembleSound", v ? "1" : "0"); } catch {}
         if (v) { ensure(); ac.resume(); }
@@ -96,7 +97,7 @@
         const s = Math.min(Math.abs(speed) / 50, 1), t = ac.currentTime;
         wind.gain.setTargetAtTime(s * 0.45, t, 0.08);
         windF.frequency.setTargetAtTime(350 + s * 2600, t, 0.1);
-        droneG.gain.setTargetAtTime(0.04 + s * 0.06, t, 0.3);
+        droneG.gain.setTargetAtTime((0.04 + s * 0.06) * bedLevel, t, 0.3);
       },
       whoosh() { if (ok()) noise(0.7, "bandpass", 250, 4000, 0.55); },
       riser() { if (ok()) { noise(1.1, "bandpass", 200, 6000, 0.35); tone(110, 880, 1.0, 0.08, "sawtooth"); } },
@@ -147,7 +148,42 @@
 
   /* ─────────── SOUND TOGGLE ─────────── */
   const soundBtn = $("#soundBtn");
-  function setSound(v) { sfx.set(v); soundBtn.classList.toggle("is-on", v); }
+  function setSound(v) { sfx.set(v); soundBtn.classList.toggle("is-on", v); syncMusic(); }
+
+  /* ─────────── MUSIC (original score in music.js, a theme per hero) ─────────── */
+  let music = null, musicTheme = "";
+  let musicWanted = (() => { try { return localStorage.getItem("assembleMusic") !== "0"; } catch { return true; } })();
+  function syncMusic() {
+    const btn = $("#musicBtn"), should = sfx.on && musicWanted && introDone;
+    if (should) {
+      if (!music) { const io = sfx.io(); music = window.ASSEMBLE_MUSIC.create(io.ac, io.dest); }
+      if (!music.playing) { music.start(); musicTheme = ""; musicPick(); }
+      sfx.bed(0.3);
+    } else if (music?.playing) { music.stop(); sfx.bed(1); }
+    btn.classList.toggle("is-on", sfx.on && musicWanted); btn.setAttribute("aria-pressed", sfx.on && musicWanted);
+  }
+  $("#musicBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    musicWanted = !(sfx.on && musicWanted);
+    try { localStorage.setItem("assembleMusic", musicWanted ? "1" : "0"); } catch {}
+    if (musicWanted && !sfx.on) setSound(true); else syncMusic();
+  });
+  // pick the theme for whatever hero is on screen
+  let npTimer = 0;
+  function musicPick() {
+    if (!music?.playing) return;
+    const name = scenes[sceneIdx]?.name; let k = "main";
+    if (dossier.classList.contains("is-open")) k = HEROES[dIdx].emblem;
+    else if (name === "THE TEAM") { const a = panels.findIndex((p) => p.active); if (a >= 0) k = HEROES[a].emblem; }
+    else if (name === "HALL OF HEROES" && front >= 0) k = HEROES[front].emblem;
+    else if (name === "YOUR HERO" && !$("#matchResult").hidden) k = HEROES[+$("#matchResult").dataset.hero].emblem;
+    if (k === musicTheme) return;
+    musicTheme = k; music.set(k);
+    const np = $("#nowPlaying"), h = HEROES.find((x) => x.emblem === k);
+    np.querySelector("span").textContent = `NOW PLAYING · ${h ? h.name.toUpperCase() + " THEME" : "ASSEMBLE THEME"}`;
+    np.style.setProperty("--c", h ? h.color : "#e62429");
+    np.classList.add("is-on"); clearTimeout(npTimer); npTimer = setTimeout(() => np.classList.remove("is-on"), 2600);
+  }
   soundBtn.addEventListener("click", () => { setSound(!sfx.on); if (sfx.on) sfx.impact(); });
   // Browsers only allow audio after a click/key: switch it on at the first one (unless muted before)
   const firstGesture = () => { if (wantSound && !sfx.on) setSound(true); removeEventListener("pointerdown", firstGesture, true); removeEventListener("keydown", firstGesture, true); };
@@ -352,16 +388,16 @@
     dossier.style.setProperty("--ox", `${e?.clientX ?? vw / 2}px`); dossier.style.setProperty("--oy", `${e?.clientY ?? vh / 2}px`);
     fillDossier(i);
     dossier.classList.add("is-open"); dossier.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden"; sfx.boom();
+    document.body.style.overflow = "hidden"; sfx.boom(); musicPick();
   }
   function closeDossier() {
     if (!dossier.classList.contains("is-open")) return;
     dossier.classList.remove("is-open"); dossier.setAttribute("aria-hidden", "true"); $("#dVideo").pause();
-    document.body.style.overflow = ""; sfx.whoosh();
+    document.body.style.overflow = ""; sfx.whoosh(); setTimeout(musicPick, 50);
   }
   function swapDossier(dir) {
     dossier.classList.add("is-swapping"); sfx.whoosh();
-    setTimeout(() => { dIdx = (dIdx + dir + HEROES.length) % HEROES.length; fillDossier(dIdx); dossier.classList.remove("is-swapping"); }, 280);
+    setTimeout(() => { dIdx = (dIdx + dir + HEROES.length) % HEROES.length; fillDossier(dIdx); dossier.classList.remove("is-swapping"); musicPick(); }, 280);
   }
   $("#dossierClose").addEventListener("click", closeDossier);
   $("#dPrev").addEventListener("click", () => swapDossier(-1));
@@ -721,6 +757,7 @@
       // which scene is on screen → sound palette + camera cut
       let si = 0; for (let i = 0; i < scenes.length; i++) if (scenes[i].top <= y + vh * 0.5) si = i;
       if (si !== sceneIdx) { if (sceneIdx !== -1) cameraCut(si); sceneIdx = si; sfx.scene(scenes[si].name); document.body.dataset.scene = scenes[si].name; }
+      musicPick();
 
       // saga line
       if (y > L.sagaTop - vh && y < L.sagaTop + L.sagaH) sagaFill.style.transform = `scaleY(${range(y + vh * 0.6, L.sagaTop + vh * 0.5, L.sagaTop + L.sagaH - vh * 0.2)})`;
@@ -773,7 +810,7 @@
     })(t0);
   }
   function finale() {
-    if (introDone) return; introDone = true;
+    if (introDone) return; introDone = true; setTimeout(syncMusic, 1400);
     try { localStorage.setItem("assembleIntroSeen", "1"); } catch {}
     gate.classList.add("is-gone"); introSkip.hidden = true;
     introStage.classList.add("is-out");
@@ -974,7 +1011,7 @@
     $("#matchName").innerHTML = [...h.name].map((c, j) => `<span style="animation-delay:${0.25 + j * 0.04}s">${c === " " ? "&nbsp;" : c}</span>`).join("");
     $("#matchBio").textContent = h.bio;
     mz.res.classList.remove("is-in"); void mz.res.offsetWidth; mz.res.classList.add("is-in");
-    sfx.boom(1);
+    sfx.boom(1); musicPick();
     setTimeout(() => unleash(best, $("#matchPortrait")), 700);
   }
   $("#matchPower").addEventListener("click", () => unleash(+mz.res.dataset.hero, $("#matchPortrait")));
@@ -989,4 +1026,16 @@
     } catch {}
   });
   quizStart();
+
+  /* ─────────── SWIPE BETWEEN HEROES (phones) ─────────── */
+  let sw = null;
+  $("#panels").addEventListener("touchstart", (e) => { const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, at: performance.now() }; }, { passive: true });
+  $("#panels").addEventListener("touchend", (e) => {
+    if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; const quick = performance.now() - sw.at < 600; sw = null;
+    if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    const a = Math.max(0, panels.findIndex((p) => p.active)), to = Math.min(panels.length - 1, Math.max(0, a + (dx < 0 ? 1 : -1)));
+    if (to === a) return;
+    sfx.whoosh(); navigator.vibrate?.(12);
+    window.scrollTo({ top: panels[to].top + 2, behavior: "smooth" });
+  }, { passive: true });
 })();

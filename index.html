@@ -64,10 +64,15 @@
       <a href="#hq" data-transition data-word="ENLIST"><i>07</i>Enlist</a>
     </nav>
     <button class="nav__burger" id="navBurger" aria-label="Open menu" aria-expanded="false"><i></i><i></i></button>
+    <button class="nav__music" id="musicBtn" aria-label="Toggle music" aria-pressed="false" data-cursor="MUSIC">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg><em>MUSIC</em>
+    </button>
     <button class="nav__sound" id="soundBtn" aria-label="Toggle sound" data-cursor="SOUND">
       <span></span><span></span><span></span><span></span><em>SOUND</em>
     </button>
   </header>
+
+  <div class="now-playing" id="nowPlaying" aria-live="polite"><i></i><i></i><i></i><span></span></div>
 
   <div class="progress"><div class="progress__bar" id="progressBar"></div></div>
 
@@ -355,6 +360,7 @@
   <script src="data.js"></script>
   <script src="portraits.js"></script>
   <script src="montage.js"></script>
+  <script src="music.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
