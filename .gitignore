@@ -1,0 +1,6 @@
+_backup_v1/
+node_modules/
+.vercel/
+.DS_Store
+Thumbs.db
+*.log

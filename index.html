@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASSEMBLE — An Avengers Fan Experience</title>
+  <meta name="description" content="A cinematic, unofficial fan tribute to Earth's mightiest heroes." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Rajdhani:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='none' stroke='%23e62429' stroke-width='5'/%3E%3Cpath d='M20 50 L32 12 L44 50 M24 38 H48' fill='none' stroke='%23e62429' stroke-width='5'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="is-loading">
+
+  <!-- ░░ CINEMATIC INTRO: gate + hero roll call ░░ -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="intro__half intro__half--top"><div class="intro__fill"></div></div>
+    <div class="intro__half intro__half--bot"><div class="intro__fill"></div></div>
+    <div class="intro__stage" id="introStage"><canvas class="intro__canvas" id="introCanvas"></canvas></div>
+    <div class="intro__flash" id="introFlash"></div>
+    <div class="gate" id="gate">
+      <svg class="gate__emblem" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="80" class="thin" /><path d="M58 160 L100 38 L142 160 M70 124 H158" /></svg>
+      <p class="gate__kicker">AN UNOFFICIAL FAN EXPERIENCE</p>
+      <h1 class="gate__title">ASSEMBLE</h1>
+      <p class="gate__sub">Best with sound on. Headphones recommended.</p>
+      <button class="btn btn--primary gate__go" id="enterSound"><span>🔊 Enter with sound</span></button>
+      <button class="gate__mute" id="enterMute">enter without sound</button>
+      <button class="gate__replay" id="replayIntro" hidden>↻ play the full roll call again</button>
+    </div>
+    <button class="intro__skip" id="introSkip" hidden>SKIP INTRO →</button>
+  </div>
+
+  <!-- ░░ SHARD TRANSITION ░░ -->
+  <div class="wipe" id="wipe" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <div class="wipe__word" id="wipeWord" data-text="ASSEMBLE">ASSEMBLE</div>
+  </div>
+
+  <!-- ░░ CURSOR ░░ -->
+  <div class="cursor" id="cursor"><span class="cursor__label" id="cursorLabel"></span></div>
+  <div class="cursor-dot" id="cursorDot"></div>
+
+  <!-- ░░ CAMERA CUT (between scenes) ░░ -->
+  <div class="cut" id="cut" aria-hidden="true"><i></i><i></i><p class="cut__label" id="cutLabel"></p></div>
+
+  <div class="grain" id="grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- ░░ NAV ░░ -->
+  <header class="nav" id="nav">
+    <a href="#top" class="nav__logo" data-transition data-word="AVENGERS">
+      <svg viewBox="0 0 64 64" class="emblem-a"><circle cx="32" cy="32" r="29" /><path d="M20 50 L32 12 L44 50 M24 38 H48" /></svg>
+      <span>ASSEMBLE</span>
+    </a>
+    <nav class="nav__links">
+      <a href="#roster" data-transition data-word="THE TEAM"><i>01</i>Team</a>
+      <a href="#posters" data-transition data-word="HEROES"><i>02</i>Wall</a>
+      <a href="#doomsday" data-transition data-word="DOOMSDAY"><i>03</i>Doomsday</a>
+      <a href="#archive" data-transition data-word="THE ARCHIVE"><i>✦</i>Posters</a>
+      <a href="#saga" data-transition data-word="THE SAGA"><i>04</i>Saga</a>
+      <a href="#trailer" data-transition data-word="WATCH"><i>05</i>Trailer</a>
+      <a href="#hq" data-transition data-word="ENLIST"><i>06</i>Enlist</a>
+    </nav>
+    <button class="nav__sound" id="soundBtn" aria-label="Toggle sound" data-cursor="SOUND">
+      <span></span><span></span><span></span><span></span><em>SOUND</em>
+    </button>
+  </header>
+
+  <div class="progress"><div class="progress__bar" id="progressBar"></div></div>
+
+  <main id="top">
+
+    <!-- ═════════ HERO (pinned zoom-through) ═════════ -->
+    <section class="hero" id="hero" data-scene="AVENGERS">
+      <div class="hero__pin" id="heroPin">
+        <div class="hero__media" id="heroMedia">
+          <video class="hero__video" id="heroVideo" muted loop playsinline preload="auto"></video>
+          <div class="hero__shade"></div>
+        </div>
+        <canvas class="hero__canvas" id="energyCanvas"></canvas>
+
+        <div class="letterbox letterbox--t" id="lbT"></div>
+        <div class="letterbox letterbox--b" id="lbB"></div>
+
+        <div class="hero__hud" id="heroHud" aria-hidden="true">
+          <span class="hud hud--tl">LAT 40.7484° N<br />LON 73.9857° W<br /><i class="hud__bar"></i></span>
+          <span class="hud hud--tr">THREAT LEVEL<br /><b>OMEGA</b><br /><i class="hud__bar hud__bar--r"></i></span>
+          <span class="hud hud--bl"><i class="rec"></i> FEED // LIVE</span>
+          <span class="hud hud--br" id="clock">00:00:00</span>
+          <svg class="hud__reticle" viewBox="0 0 400 400"><circle cx="200" cy="200" r="190" /><circle cx="200" cy="200" r="150" class="dash" /><path d="M200 0 V40 M200 360 V400 M0 200 H40 M360 200 H400" /></svg>
+        </div>
+
+        <div class="hero__content" id="heroContent">
+          <p class="hero__kicker" data-in>AN UNOFFICIAL FAN TRIBUTE · EST. 2026</p>
+          <h1 class="hero__title" id="heroTitle" data-text="AVENGERS">AVENGERS</h1>
+          <p class="hero__sub" data-in>When the world can't be saved by one, <em>it takes all of us.</em></p>
+          <div class="hero__ctas" data-in>
+            <a href="#roster" class="btn btn--primary magnetic" data-transition data-word="THE TEAM"><span>Meet the team</span></a>
+            <button class="btn btn--ghost magnetic" data-open-trailer><span class="play-ico"></span><span>Play trailer</span></button>
+          </div>
+        </div>
+
+        <div class="hero__scroll" id="heroScroll"><span>SCROLL TO ENTER</span><i></i></div>
+        <div class="hero__flash" id="heroFlash"></div>
+      </div>
+    </section>
+
+    <!-- ═════════ MARQUEE (scroll-velocity driven) ═════════ -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee__row" id="mq1"><span>AVENGERS ASSEMBLE ✦ EARTH'S MIGHTIEST ✦ ONE TEAM ✦ ONE FIGHT ✦&nbsp;</span><span>AVENGERS ASSEMBLE ✦ EARTH'S MIGHTIEST ✦ ONE TEAM ✦ ONE FIGHT ✦&nbsp;</span></div>
+      <div class="marquee__row marquee__row--alt" id="mq2"><span>NO ONE GETS LEFT BEHIND ✦ STAND TOGETHER ✦ RISE AGAIN ✦&nbsp;</span><span>NO ONE GETS LEFT BEHIND ✦ STAND TOGETHER ✦ RISE AGAIN ✦&nbsp;</span></div>
+    </div>
+
+    <!-- ═════════ MANIFESTO ═════════ -->
+    <section class="manifesto" id="manifesto" data-scene="THE PROMISE" data-cam>
+      <p class="eyebrow">// 00 — The Promise</p>
+      <p class="manifesto__text split-words">
+        Six heroes. Different powers, different scars, different reasons to fight.
+        One promise: <span class="hl">nobody gets left behind.</span>
+      </p>
+    </section>
+
+    <!-- ═════════ VIDEO-IN-TEXT (pinned) ═════════ -->
+    <section class="mask" id="assemble" data-scene="PROTOCOL A-1">
+      <div class="mask__pin">
+        <video class="mask__video" id="maskVideo" muted loop playsinline preload="metadata"></video>
+        <div class="mask__layer" id="maskLayer"><span class="mask__word" id="maskWord">ASSEMBLE</span></div>
+        <div class="mask__caption" id="maskCaption">
+          <p class="eyebrow">// Protocol A-1 engaged</p>
+          <h2>When they call,<br />everyone answers.</h2>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ TEAM (stacked cinematic panels) ═════════ -->
+    <section class="team" id="roster" data-scene="THE TEAM">
+      <header class="team__head">
+        <p class="eyebrow">// 01 — The Team</p>
+        <h2 class="section-title" data-split>Earth's Mightiest</h2>
+        <p class="team__hint">Scroll through the roster · open any dossier</p>
+      </header>
+      <div class="team__panels" id="panels"><!-- injected --></div>
+      <div class="teamup" data-cam>
+        <p class="eyebrow">// Six signals. One answer.</p>
+        <h3 class="teamup__title">Bring them<br />together</h3>
+        <button class="btn btn--primary teamup__btn magnetic" data-teamup data-cursor="ASSEMBLE"><span>⚡ Assemble the team</span></button>
+        <p class="teamup__hint">Tip: click any hero's portrait above to unleash their power</p>
+      </div>
+    </section>
+
+    <!-- ═════════ HALL OF HEROES (3D poster ring) ═════════ -->
+    <section class="posters" id="posters" data-scene="HALL OF HEROES">
+      <div class="posters__pin">
+        <header class="posters__head">
+          <p class="eyebrow">// 02 — Hall of Heroes</p>
+          <h2 class="section-title">The Wall</h2>
+        </header>
+        <div class="posters__stage"><div class="ring" id="ring"><!-- injected --></div></div>
+        <div class="posters__now"><span id="posterIdx">01</span><b id="posterName">Captain America</b></div>
+        <p class="posters__hint">Scroll to spin · click a poster to open the file</p>
+      </div>
+    </section>
+
+    <!-- ═════════ STATS ═════════ -->
+    <section class="stats" data-scene="THE RECORD">
+      <div class="stat"><b data-count="14">0</b><span>Battles won</span></div>
+      <div class="stat"><b data-count="6">0</b><span>Stones recovered</span></div>
+      <div class="stat"><b data-count="3000">0</b><span>Reasons to fight</span></div>
+      <div class="stat"><b data-count="1">0</b><span>Team. Always.</span></div>
+    </section>
+
+    <!-- ═════════ DOOMSDAY ═════════ -->
+    <section class="doom" id="doomsday" data-scene="DOOMSDAY">
+      <div class="doom__bg"><i class="doom__scan"></i></div>
+      <div class="doom__inner">
+        <p class="eyebrow doom__eyebrow">// 03 — The Next Chapter · Fan File</p>
+        <h2 class="doom__title" data-text="DOOMSDAY">DOOMSDAY</h2>
+        <svg class="doom__crack" viewBox="0 0 1000 60" preserveAspectRatio="none"><path d="M0 30 L120 26 L160 38 L260 22 L330 34 L420 18 L470 40 L560 24 L640 36 L700 20 L790 38 L860 26 L1000 32" /></svg>
+        <p class="doom__tag">Every hero. Every timeline. One mask.</p>
+
+        <div class="doom__count" id="doomCount" data-cam>
+          <div><b id="dD">00</b><span>Days</span></div>
+          <div><b id="dH">00</b><span>Hours</span></div>
+          <div><b id="dM">00</b><span>Minutes</span></div>
+          <div><b id="dS">00</b><span>Seconds</span></div>
+        </div>
+        <p class="doom__release" id="doomRelease">In theaters December 18, 2026</p>
+
+        <div class="doom__grid">
+          <div class="doom__screen" id="doomScreen" data-cursor="PLAY" data-cam>
+            <div class="doom__placeholder">
+              <svg viewBox="0 0 200 200" class="doom__rune"><circle cx="100" cy="100" r="92"/><circle cx="100" cy="100" r="70" class="d"/><path d="M100 22 L168 140 L32 140 Z"/><path d="M100 178 L32 60 L168 60 Z" class="d"/><circle cx="100" cy="100" r="16" class="f"/></svg>
+              <p class="doom__signal">CLASSIFIED FOOTAGE<br /><span>SIGNAL INCOMING</span></p>
+              <p class="doom__hint">Add your own trailer or poster: media/ + config.js → doomsday</p>
+            </div>
+            <i class="doom__corner"></i><i class="doom__corner"></i><i class="doom__corner"></i><i class="doom__corner"></i>
+          </div>
+          <div class="doom__theories">
+            <article class="theory" data-cam><span>THEORY 01</span><h3>The Mask Arrives</h3><p>A ruler from another world who doesn't want to destroy reality. He wants to fix it, his way. That's worse.</p></article>
+            <article class="theory" data-cam><span>THEORY 02</span><h3>Old Shields, New Faces</h3><p>Legends return from every corner of the multiverse, and the new guard has to prove the name still means something.</p></article>
+            <article class="theory" data-cam><span>THEORY 03</span><h3>Every Timeline Bleeds</h3><p>Worlds collide. Heroes meet versions of themselves who made the other choice, and lived with it.</p></article>
+            <article class="theory" data-cam><span>THEORY 04</span><h3>The Last Assembly</h3><p>No backup is coming. For once the call goes out to everyone, everywhere, at the same time.</p></article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ THE ARCHIVE (poster gallery) ═════════ -->
+    <section class="archive" id="archive" data-scene="THE ARCHIVE">
+      <header class="archive__head">
+        <p class="eyebrow">// 03.5 — The Archive</p>
+        <h2 class="section-title" data-split>Poster Vault</h2>
+        <p class="archive__hint">Click any poster to open it full screen</p>
+      </header>
+      <div class="archive__grid" id="archiveGrid"></div>
+    </section>
+
+    <div class="lightbox" id="lightbox" aria-hidden="true"><button class="lightbox__close" id="lbClose" aria-label="Close">✕</button><button class="lightbox__nav lightbox__nav--prev" id="lbPrev" aria-label="Previous">‹</button><div class="lightbox__frame" id="lbFrame"></div><button class="lightbox__nav lightbox__nav--next" id="lbNext" aria-label="Next">›</button><p class="lightbox__cap" id="lbCap"></p></div>
+    <!-- ═════════ SAGA ═════════ -->
+    <section class="saga" id="saga" data-scene="THE SAGA">
+      <p class="eyebrow">// 04 — The Saga</p>
+      <h2 class="section-title" data-split>The road to the end</h2>
+      <div class="saga__line"><div class="saga__fill" id="sagaFill"></div></div>
+      <ol class="saga__list" data-cam>
+        <li class="saga__item reveal-side">
+          <span class="saga__year">PHASE I</span>
+          <h3>The Initiative</h3>
+          <p>A director with one eye and a big idea gathers a soldier, a genius, a god, a spy, an archer and a scientist with a temper problem.</p>
+        </li>
+        <li class="saga__item reveal-side">
+          <span class="saga__year">PHASE II</span>
+          <h3>Fractures</h3>
+          <p>An AI built for peace chooses extinction instead. The team wins the battle and starts losing each other.</p>
+        </li>
+        <li class="saga__item reveal-side">
+          <span class="saga__year">PHASE III</span>
+          <h3>Civil War</h3>
+          <p>Accords, ideals and old wounds. Friends become opponents while a far greater threat collects stones across the stars.</p>
+        </li>
+        <li class="saga__item reveal-side saga__item--snap" id="snapItem">
+          <span class="saga__year">THE SNAP</span>
+          <h3 id="snapTitle">Half of Everything</h3>
+          <p>A single gesture and half of all life turns to dust. For the first time, the heroes lose.</p>
+          <canvas class="snap-canvas" id="snapCanvas"></canvas>
+        </li>
+        <li class="saga__item reveal-side">
+          <span class="saga__year">ENDGAME</span>
+          <h3>All of Us</h3>
+          <p>A heist through time, a final stand, and a sacrifice that brings everyone home.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ═════════ QUOTE ═════════ -->
+    <section class="quote" id="quote" data-scene="THE VOW">
+      <video class="quote__video" id="quoteVideo" muted loop playsinline preload="metadata"></video>
+      <div class="quote__shade"></div>
+      <blockquote class="quote__text" id="quoteText">
+        <span class="quote__line">If we can't</span>
+        <span class="quote__line">protect the Earth,</span>
+        <span class="quote__line accent">you can be sure</span>
+        <span class="quote__line">we'll avenge it.</span>
+      </blockquote>
+    </section>
+
+    <!-- ═════════ TRAILER ═════════ -->
+    <section class="trailer" id="trailer" data-scene="WATCH">
+      <p class="eyebrow">// 05 — Watch</p>
+      <h2 class="section-title" data-split>Feel the impact</h2>
+      <div class="trailer__frame" id="trailerFrame" data-open-trailer data-cursor="PLAY">
+        <video class="trailer__preview" id="trailerPreview" muted loop playsinline preload="metadata"></video>
+        <div class="trailer__play"><span></span></div>
+        <div class="trailer__corners"><i></i><i></i><i></i><i></i></div>
+        <div class="trailer__meta"><span>REC ● 04:12:09</span><span>CAM 01 // 4K</span></div>
+      </div>
+    </section>
+
+    <!-- ═════════ ENLIST ═════════ -->
+    <section class="hq" id="hq" data-scene="ENLIST">
+      <div class="hq__glow"></div>
+      <p class="eyebrow">// 06 — Enlist</p>
+      <h2 class="hq__title"><span data-split>Ready to</span><br /><span class="outline">assemble?</span></h2>
+      <form class="hq__form" id="enlistForm" autocomplete="off">
+        <input type="text" placeholder="Your hero name" aria-label="Hero name" required />
+        <button class="btn btn--primary magnetic" type="submit"><span>Join the initiative</span></button>
+      </form>
+      <p class="hq__ok" id="enlistOk" hidden></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Unofficial fan project — not affiliated with or endorsed by Marvel or Disney. All original artwork &amp; code.</p>
+    <p>Sample footage: <em>Tears of Steel</em> © Blender Foundation (CC BY 3.0) · mango.blender.org</p>
+  </footer>
+
+  <!-- ░░ DOSSIER ░░ -->
+  <div class="dossier" id="dossier" aria-hidden="true">
+    <div class="dossier__bg"><video class="dossier__video" id="dVideo" muted loop playsinline preload="none"></video><div class="dossier__grade"></div></div>
+    <div class="dossier__ghost" id="dGhost"></div>
+    <button class="dossier__close" id="dossierClose" aria-label="Close dossier">✕</button>
+    <div class="dossier__inner">
+      <div class="dossier__emblem" id="dEmblem"></div>
+      <div class="dossier__info">
+        <p class="eyebrow" id="dCode"></p>
+        <h2 class="dossier__name" id="dName"></h2>
+        <p class="dossier__alias" id="dAlias"></p>
+        <p class="dossier__bio" id="dBio"></p>
+        <div class="dossier__stats" id="dStats"></div>
+        <div class="dossier__nav">
+          <button class="btn btn--ghost" id="dPrev">← Prev</button>
+          <button class="btn btn--ghost" id="dNext">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ░░ TRAILER MODAL ░░ -->
+  <div class="modal" id="trailerModal" aria-hidden="true">
+    <button class="modal__close" id="modalClose" aria-label="Close trailer">✕</button>
+    <video class="modal__video" id="trailerVideo" controls playsinline preload="none"></video>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="portraits.js"></script>
+  <script src="montage.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

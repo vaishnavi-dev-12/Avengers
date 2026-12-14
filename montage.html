@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>ASSEMBLE — Roll Call montage renderer</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Mono&display=swap" rel="stylesheet" />
+<style>
+  body { margin: 0; background: #000; color: #fff; font: 14px monospace; display: grid; place-items: center; min-height: 100vh; gap: 14px; }
+  canvas { width: min(96vw, 1280px); height: auto; background: #000; }
+  button { font: inherit; padding: 12px 20px; background: #e62429; color: #fff; border: 0; cursor: pointer; }
+</style>
+</head>
+<body>
+  <!-- Renders the original roll-call montage and saves it as a .webm (with its soundtrack). -->
+  <canvas id="c" width="1280" height="720"></canvas>
+  <div><button id="rec">● Record montage.webm</button> <span id="status"></span></div>
+  <script src="data.js"></script>
+  <script src="portraits.js"></script>
+  <script src="montage.js"></script>
+  <script>
+    (async () => {
+      const M = window.ASSEMBLE_MONTAGE, c = document.getElementById("c"), status = document.getElementById("status");
+      const film = M.create(c); film.size(1280, 720, 1);
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]);
+      await film.load();
+      film.draw(M.T.FIN + 2.5, { video: true });
+      window.recordMontage = () => new Promise((resolve) => {
+        const ac = new AudioContext(), dest = ac.createMediaStreamDestination(), bus = ac.createGain();
+        bus.connect(dest); bus.connect(ac.destination);
+        const synth = M.makeSynth(ac, bus);
+        const stream = new MediaStream([...c.captureStream(60).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+        const type = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus") ? "video/webm;codecs=vp9,opus" : "video/webm";
+        const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+        const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+        rec.onstop = () => { const blob = new Blob(chunks, { type: "video/webm" }); window.montageBlob = blob; status.textContent = `done: ${(blob.size / 1e6).toFixed(1)} MB`; resolve(blob.size); };
+        const cues = film.cues(); const t0 = performance.now(); rec.start(250);
+        (function frame(now) {
+          const t = (now - t0) / 1000;
+          film.draw(t, { video: true });
+          while (cues.length && cues[0].t <= t) synth.hit[cues.shift().k]?.();
+          status.textContent = `recording ${t.toFixed(1)}s / ${M.T.END_VIDEO.toFixed(1)}s`;
+          if (t < M.T.END_VIDEO) requestAnimationFrame(frame); else rec.stop();
+        })(t0);
+      });
+      document.getElementById("rec").onclick = async () => {
+        await window.recordMontage();
+        const a = document.createElement("a"); a.href = URL.createObjectURL(window.montageBlob); a.download = "montage.webm"; a.click();
+      };
+      window.montageReady = true;
+    })();
+  </script>
+</body>
+</html>
