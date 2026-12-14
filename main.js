@@ -688,7 +688,7 @@
         P.ghost.style.transform = `translate3d(${(0.55 - g * 0.6) * vw}px,0,0)`;
         P.emblem.style.transform = `translate3d(0,${(1 - easeOut(e)) * 30}vh,0) rotate(${(g - 1) * 6}deg) scale(${0.8 + easeOut(e) * 0.2 - c * 0.1})`;
         const act = e > 0.55 && c < 0.6;
-        if (act !== P.active) { P.active = act; P.el.classList.toggle("is-active", act); if (act) sfx.impact(); }
+        if (act !== P.active) { P.active = act; P.el.classList.toggle("is-active", act); if (act) { const s = sfx.on && synth(); s ? s.signature(HEROES[i].emblem, 0.6) : sfx.impact(); } }
       }
 
       // poster ring spins with scroll
@@ -818,22 +818,28 @@
   const line = (pts, c, w, a) => { fx.globalAlpha = a; fx.strokeStyle = c; fx.lineWidth = w; fx.beginPath(); pts.forEach(([x, y], i) => (i ? fx.lineTo(x, y) : fx.moveTo(x, y))); fx.stroke(); };
   function burst(x, y, c, n = 40, sp = 8) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = Math.random() * sp + 2; fxNew.push({ k: "spark", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c, life: 1 }); } }
   const POWERS = {
-    shield(x, y, c) { const tx = innerWidth * 0.12, ty = innerHeight * 0.3; fxList.push({ k: "shield", x, y, tx, ty, c, t: 0, dur: 1.3, hit: false }); synth()?.tone(300, 900, 0.5, 0.06, "sawtooth"); },
-    reactor(x, y, c) { fxList.push({ k: "beam", x, y, c, t: 0, dur: 0.7 }); const s = synth(); if (s) { s.tone(400, 3200, 0.3, 0.12, "sawtooth"); s.noise(0.6, "bandpass", 3000, 200, 0.5, 0.25); s.sub(0.8); } },
+    shield(x, y, c) { const tx = innerWidth * 0.12, ty = innerHeight * 0.3; fxList.push({ k: "shield", x, y, tx, ty, c, t: 0, dur: 1.3, hit: false }); synth()?.hit.shieldThrow(); },
+    reactor(x, y, c) { fxList.push({ k: "charge", x, y, c, t: 0, dur: 0.36 }, { k: "beam", x, y, c, t: -0.36, dur: 0.7 }); synth()?.hit.reactor(); },
     storm(x, y, c) { for (let i = 0; i < 5; i++) fxList.push({ k: "bolt", x: x + (Math.random() - 0.5) * 500, y: y + (Math.random() - 0.3) * 200, c, t: -i * 0.08, dur: 0.5 }); fxList.push({ k: "flash", c: "#dff8ff", t: 0, dur: 0.35 }); synth()?.hit.storm(); },
     hourglass(x, y, c) { fxList.push({ k: "arcs", x, y, c, t: 0, dur: 0.9 }); synth()?.hit.hourglass(); },
-    fist(x, y, c) { const cracks = Array.from({ length: 9 }, (_, i) => jag(x, y, x + Math.cos(i * 0.7 + Math.random()) * 520, y + Math.sin(i * 0.7 + Math.random()) * 420, 9, 50)); fxList.push({ k: "smash", x, y, c, t: 0, dur: 1.4, cracks }); burst(x, y, c, 70, 14); shakeBody(); synth()?.hit.fist(); },
-    arrow(x, y, c) { for (let i = 0; i < 6; i++) fxList.push({ k: "arrow", x: -40, y: y + (Math.random() - 0.5) * 360, tx: x + (Math.random() - 0.5) * 320, ty: y + (Math.random() - 0.5) * 260, c, t: -i * 0.09, dur: 0.38, hit: false }); synth()?.tone(900, 300, 0.2, 0.15, "triangle"); },
+    fist(x, y, c) {
+      // the roar builds first (rumble + green pulse), then the smash lands
+      const cracks = Array.from({ length: 9 }, (_, i) => jag(x, y, x + Math.cos(i * 0.7 + Math.random()) * 520, y + Math.sin(i * 0.7 + Math.random()) * 420, 9, 50));
+      fxList.push({ k: "roar", x, y, c, t: 0, dur: 1.15 }, { k: "smash", x, y, c, t: -1.15, dur: 1.4, cracks });
+      synth()?.hit.fist(); navigator.vibrate?.([300, 60, 300, 400, 200]);
+      setTimeout(() => { burst(x, y, c, 70, 14); shakeBody(); }, 1150);
+    },
+    arrow(x, y, c) { for (let i = 0; i < 6; i++) fxList.push({ k: "arrow", x: -40, y: y + (Math.random() - 0.5) * 360, tx: x + (Math.random() - 0.5) * 320, ty: y + (Math.random() - 0.5) * 260, c, t: -i * 0.09, dur: 0.38, hit: false }); synth()?.hit.arrowShot(); },
   };
   function shakeBody() { const m = $(".panel.is-active") || heroPin; m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); setTimeout(() => m.classList.remove("shake"), 500); }
   function unleash(i, el) {
     const h = HEROES[i], r = el.getBoundingClientRect();
-    navigator.vibrate?.(h.emblem === "fist" ? [60, 30, 120] : [25, 30, 50]);
+    if (h.emblem !== "fist") navigator.vibrate?.([25, 30, 50]);
     POWERS[h.emblem](r.left + r.width / 2, r.top + r.height * 0.55, h.color);
     const panel = el.closest(".panel"); if (panel) { panel.classList.remove("powered"); void panel.offsetWidth; panel.classList.add("powered"); }
     if (!fxRunning) { fxRunning = true; lastFx = performance.now(); requestAnimationFrame(fxLoop); }
   }
-  let lastFx = 0;
+  let lastFx = 0, lastThunk = 0;
   function fxLoop(now) {
     const dt = Math.min(0.05, (now - lastFx) / 1000); lastFx = now;
     fx.clearRect(0, 0, innerWidth, innerHeight);
@@ -856,6 +862,12 @@
         if (!e.pts || Math.random() < 0.35) e.pts = jag(e.x + (Math.random() - 0.5) * 120, -20, e.x, e.y, 12, 70);
         const a = 1 - u; line(e.pts, e.c, 16, a * 0.35); line(e.pts, "#ffffff", 3, a);
         if (u < 0.1) burst(e.x, e.y, e.c, 6, 6);
+      } else if (e.k === "charge") {
+        const r = 16 + u * 26; fx.globalAlpha = 0.35 + u * 0.6; fx.fillStyle = "#e8fbff"; fx.beginPath(); fx.arc(e.x, e.y, r * 0.5, 0, 6.283); fx.fill();
+        for (let k = 0; k < 3; k++) { fx.globalAlpha = u * 0.8; fx.strokeStyle = e.c; fx.lineWidth = 3; fx.beginPath(); fx.arc(e.x, e.y, (1 - ((u * 2 + k / 3) % 1)) * 160, 0, 6.283); fx.stroke(); }
+      } else if (e.k === "roar") {
+        for (let k = 0; k < 4; k++) { const q = (u * 2.5 + k / 4) % 1; fx.globalAlpha = (1 - q) * 0.5; fx.strokeStyle = e.c; fx.lineWidth = 14 * (1 - q); fx.beginPath(); fx.arc(e.x, e.y, 40 + q * 420, 0, 6.283); fx.stroke(); }
+        fx.globalAlpha = 0.12 * Math.sin(u * Math.PI); fx.fillStyle = e.c; fx.fillRect(0, 0, innerWidth, innerHeight);
       } else if (e.k === "flash") {
         fx.globalAlpha = (1 - u) * 0.55; fx.fillStyle = e.c; fx.fillRect(0, 0, innerWidth, innerHeight);
       } else if (e.k === "arcs") {
@@ -868,7 +880,7 @@
         const k = easeIn(u), px = lerp(e.x, e.tx, k), py = lerp(e.y, e.ty, k), ang = Math.atan2(e.ty - e.y, e.tx - e.x);
         fx.save(); fx.translate(px, py); fx.rotate(ang); fx.globalAlpha = 1; fx.strokeStyle = "#fff"; fx.lineWidth = 3; fx.beginPath(); fx.moveTo(-70, 0); fx.lineTo(0, 0); fx.stroke();
         fx.fillStyle = e.c; fx.beginPath(); fx.moveTo(10, 0); fx.lineTo(-6, -7); fx.lineTo(-6, 7); fx.fill(); line([[-200, 0], [-70, 0]], e.c, 6, 0.3); fx.restore();
-        if (u > 0.95 && !e.hit) { e.hit = true; burst(e.tx, e.ty, e.c, 30, 8); synth()?.hit.arrow(); }
+        if (u > 0.95 && !e.hit) { e.hit = true; burst(e.tx, e.ty, e.c, 30, 8); if (now - lastThunk > 120) { lastThunk = now; synth()?.hit.arrow(0.7); } }
       }
       return true;
     });
